@@ -49,6 +49,7 @@ import { piMessageItems, piPrompt, piShellCommand, piText } from "./pi-messages"
 import { PI_REQUEST_TIMEOUT_MS, PiProcessClosedError, PiRpc } from "./pi-rpc";
 import { piWindowsShellArguments } from "./pi-windows-shell";
 import type { SpawnTarget } from "./process-confinement";
+import type { ProcessLaunch } from "./process-launch";
 import {
   type AppServerNotification,
   type AppServerRequest,
@@ -156,6 +157,7 @@ export interface PiProviderOptions {
   requestTimeoutMs?: number;
   discoveryCwd?: () => string;
   confine?: (target: SpawnTarget) => SpawnTarget;
+  launchProcess?: ProcessLaunch;
   extraEnv?: () => Record<string, string>;
   keyProvider?: { id: KeyOnlyProviderId; apiKey: () => string | null };
   customEndpoints?: CustomProviderSource;
@@ -657,7 +659,8 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
 
   #spawn(rpc: PiRpc, cwd: string, args: string[], environment: Record<string, string>): void {
     const target = cliSpawnTarget(this.cli.executable, ["--mode", "rpc", ...args]);
-    rpc.start(this.options.confine?.(target) ?? target, cwd, { ...this.#environment(), ...environment });
+    const confined = this.options.launchProcess ? target : (this.options.confine?.(target) ?? target);
+    rpc.start(confined, cwd, { ...this.#environment(), ...environment }, this.options.launchProcess);
   }
 
   readonly #open = Effect.fn("PiAgentClient.openThread")(function* (

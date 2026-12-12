@@ -702,6 +702,7 @@ function piClient(
         }
       : {}),
     extraEnv: () => ({ ...piCacheEnvironment(context), ...context.agentEnvironment?.() }),
+    ...(context.launchProcess ? { launchProcess: context.launchProcess } : {}),
     ...piKeyProvider(provider, context),
     ...(context.providerStateDirectory ? { providerStateDirectory: context.providerStateDirectory } : {}),
     mcpServers: context.mcpServers,

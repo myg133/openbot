@@ -9,6 +9,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import { RequestTimeoutError } from "./agent-client";
 import type { SpawnTarget } from "./process-confinement";
+import type { ProcessLaunch } from "./process-launch";
 import {
   type ProviderClientOperationError,
   providerFailure,
@@ -50,19 +51,29 @@ export class PiRpc extends EventEmitter<{ record: [DynamicRecord]; diagnostic: [
     super();
   }
 
-  start(target: SpawnTarget, cwd: string, env: NodeJS.ProcessEnv): void {
+  start(target: SpawnTarget, cwd: string, env: NodeJS.ProcessEnv, launchProcess?: ProcessLaunch): void {
     if (this.#child) throw new Error("Pi process is already running.");
-    const child = spawn(target.command, target.args, {
-      cwd,
-      env,
-      stdio: "pipe",
-      windowsHide: true,
-      windowsVerbatimArguments: target.windowsVerbatimArguments,
-      detached: PROVIDER_PROCESS_GROUP,
-    });
+    const launched = launchProcess
+      ? launchProcess({
+          command: target.command,
+          args: target.args,
+          cwd,
+          env,
+          windowsVerbatimArguments: target.windowsVerbatimArguments,
+        })
+      : spawn(target.command, target.args, {
+          cwd,
+          env,
+          stdio: "pipe",
+          windowsHide: true,
+          windowsVerbatimArguments: target.windowsVerbatimArguments,
+          detached: PROVIDER_PROCESS_GROUP,
+        });
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: ProcessLaunch and ChildProcess share the Node stream ABI.
+    const child = launched as ChildProcessWithoutNullStreams;
     this.#child = child;
     registerProviderProcess(child, this.provider);
-    endProcessGroupOnExit(child);
+    if (!launchProcess) endProcessGroupOnExit(child);
     const decoder = new StringDecoder("utf8");
     let buffered = "";
     let extensionFailure: string | null = null;

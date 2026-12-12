@@ -430,6 +430,7 @@ import {
 } from "./media-approval-credits-preference-store";
 import { MemoryReviewPreferenceStore } from "./memory-review-preference-store";
 import { MessagingCredentialStore } from "./messaging-credential-store";
+import { microsandboxLauncherFromEnvironment } from "./microsandbox-launcher";
 import { createModelReasoningSupport, MODEL_REASONING_RETRY_WAITS_MS } from "./model-reasoning-probe";
 import { ModelReleaseCatalog, ModelVisibility } from "./model-visibility";
 import { createNearIntentsGateway } from "./near-intents-gateway";
@@ -1912,12 +1913,14 @@ export async function createApplicationServices({
     setWindowsProcessTreeLauncher(processLauncher.launch);
     teardown.push(TEARDOWN_ORDER.processLauncher, "the process launcher", () => processLauncher.dispose());
   }
+  const microsandboxLauncher = process.platform === "linux" ? microsandboxLauncherFromEnvironment() : null;
+  const hostLaunchProcess = processLauncher?.launch ?? microsandboxLauncher?.launch;
   const providerRuntimes = new ProviderRuntimeManager({
     isProviderOn: (provider) => !providerUse.off().includes(provider),
     root: providerRuntimesRoot,
     downloadRoot: providerDownloads,
     hermesInstaller,
-    ...(processLauncher ? { launchProcess: processLauncher.launch } : {}),
+    ...(hostLaunchProcess ? { launchProcess: hostLaunchProcess } : {}),
     updateRuntime: (runtime, install, signal, onWait) => {
       if (isManagedToolRuntime(runtime)) return install().pipe(Effect.asVoid);
       return service
@@ -2610,7 +2613,7 @@ export async function createApplicationServices({
       appVersion: app.getVersion(),
       providerStateDirectory: join(app.getPath("userData"), "provider-state"),
       ...(process.platform === "win32" ? { providerTempDirectory } : {}),
-      ...(processLauncher ? { launchProcess: processLauncher.launch } : {}),
+      ...(hostLaunchProcess ? { launchProcess: hostLaunchProcess } : {}),
       serverEnvironment,
       agentEnvironment: (inherited, gitConfig) => ({
         ...agentDisplayEnvironment(process.platform),

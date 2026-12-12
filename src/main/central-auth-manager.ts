@@ -140,6 +140,7 @@ interface CentralAuthManagerOptions {
   emailCodeRequestTimeoutMs?: number;
   companySignInBrowser?: CompanySignInBrowser | null;
   confirmSessionAtStart?: boolean;
+  localOnly?: boolean;
 }
 
 interface StoredMobileConnectLink {
@@ -179,6 +180,13 @@ const TELEGRAM_BOT_USERNAME = /^[A-Za-z0-9_]{5,32}$/u;
 
 const STARTUP_RETRY_WINDOW_MS = 30_000;
 const STARTUP_REQUEST_TIMEOUT_MS = 3_000;
+
+const LOCAL_ONLY_USER: CentralAuthUser = {
+  id: "local",
+  email: "local@openbot.local",
+  name: "Local",
+  avatarUrl: null,
+};
 const STARTUP_RETRY_DELAYS_MS = [250, 500, 1_000, 2_000] as const;
 const UNAVAILABLE_RETRY_DELAYS_MS = [5_000, 10_000, 20_000, 30_000, 60_000] as const;
 const MAX_UNAVAILABLE_RETRY_AFTER_SECONDS = 60 * 60;
@@ -303,6 +311,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       emailCodeRequestTimeoutMs: options.emailCodeRequestTimeoutMs ?? EMAIL_CODE_REQUEST_TIMEOUT_MS,
       companySignInBrowser: options.companySignInBrowser ?? null,
       confirmSessionAtStart: options.confirmSessionAtStart ?? false,
+      localOnly: options.localOnly ?? false,
     };
   }
 
@@ -1991,6 +2000,9 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     this: CentralAuthManager,
   ): Effect.fn.Return<CentralAuthState, CentralAuthOperationError, CentralAuthTransport> {
     this.#setState({ status: "loading" });
+    if (this.#options.localOnly) {
+      return this.#setState({ status: "signed_in", user: LOCAL_ONLY_USER });
+    }
     let keyringChanged = false;
     if (this.#options.canPersist()) {
       let stage: StoredSessionStage = "read";

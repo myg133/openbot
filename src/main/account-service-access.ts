@@ -42,7 +42,12 @@ async function accountServiceFetch(input: string | URL | Request, init?: Request
   }
 }
 
+export function localOnlyMode(): boolean {
+  return process.env.OPENBOT_LOCAL_ONLY === "1";
+}
+
 export function centralAuthApiUrl(): string {
+  if (localOnlyMode()) return "http://127.0.0.1:1";
   return readCentralAuthApiUrl(
     process.env.OPENBOT_AUTH_API_URL,
     app.isPackaged ? "https://api.openbot.run" : "http://127.0.0.1:3100",
@@ -54,6 +59,7 @@ export function createCentralAuthManager(options: {
   confirmSessionAtStart: boolean;
 }): CentralAuthManager {
   const apiUrl = centralAuthApiUrl();
+  const localOnly = localOnlyMode();
   return new CentralAuthManager({
     apiUrl,
     mobileConnectApiUrl: readMobileConnectApiUrl(process.env.OPENBOT_MOBILE_AUTH_API_URL, apiUrl),
@@ -62,6 +68,7 @@ export function createCentralAuthManager(options: {
     ...safeStorageCipher("error.app.macSecureStorageUnavailable"),
     keyringChanged: () => secretStorage().madeKeyFile(),
     ...(options.companySignInBrowser ? { companySignInBrowser: options.companySignInBrowser } : {}),
-    confirmSessionAtStart: options.confirmSessionAtStart,
+    confirmSessionAtStart: localOnly ? false : options.confirmSessionAtStart,
+    localOnly,
   });
 }

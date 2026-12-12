@@ -11,6 +11,7 @@ import {
 } from "@openbot/contracts/hosted-servers";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import { localOnlyMode } from "../account-service-access";
 import type { HostedServerDesktopService } from "../hosted-server-service";
 import { handler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
 import { requireString } from "./validation";
@@ -32,7 +33,9 @@ export function hostedServerIpcHandlers({
         },
         (input) => runCauseEffect(hostedServers.lifecycle(input)),
       ),
-      list: handler(() => runCauseEffect(hostedServers.list())),
+      list: handler(() =>
+        localOnlyMode() ? { available: false, servers: [], maxServers: 0 } : runCauseEffect(hostedServers.list()),
+      ),
       plans: handler(() => runCauseEffect(hostedServers.plans())),
       create: payloadHandler(parseCreate, (input) => runCauseEffect(hostedServers.create(input))),
       openCheckout: payloadHandler(

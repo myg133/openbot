@@ -1,17 +1,19 @@
 import {
+  CREDITS_UNAVAILABLE_STATE,
   parseCreditCheckoutRequest,
   parseCreditRedeemRequest,
   parseCreditTransferRequest,
 } from "@openbot/contracts/credits";
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import { localOnlyMode } from "../account-service-access";
 import type { CreditsDesktopService } from "../credits-service";
 import { handler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
 
 export function creditsIpcHandlers({ credits }: { credits: CreditsDesktopService }): Pick<IpcGroupHandlers, "credits"> {
   return {
     credits: {
-      getState: handler(() => runCauseEffect(credits.getState())),
+      getState: handler(() => (localOnlyMode() ? CREDITS_UNAVAILABLE_STATE : runCauseEffect(credits.getState()))),
       getActivity: handler(() => runCauseEffect(credits.getActivity())),
       getCatalog: handler(() => runCauseEffect(credits.getCatalog())),
       openCheckout: payloadHandler(validRequest(parseCreditCheckoutRequest), (request) =>
