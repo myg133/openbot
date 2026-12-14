@@ -697,6 +697,10 @@ export function createRendererForwarders({
     for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.providerRuntimes.event, snapshot);
   }
 
+  function forwardMicrosandboxStatus(status: import("@openbot/contracts/ipc").MicrosandboxStatus): void {
+    for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.microsandbox.status, status);
+  }
+
   function forwardGitHubConnectorStatus(status: import("@openbot/contracts/ipc").GitHubConnectorStatus): void {
     for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.githubConnector.changed, status);
   }
@@ -822,6 +826,7 @@ export function createRendererForwarders({
     forwardSpeechModelStatus,
     forwardVoiceServerSettings,
     forwardProviderRuntimeStatus,
+    forwardMicrosandboxStatus,
     forwardGitHubConnectorStatus,
     forwardLinkAccountStatus,
     forwardNearWalletStatus,

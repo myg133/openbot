@@ -386,6 +386,7 @@ import {
   decodeWhatsAppLinkStateReply,
   decodeWhatsAppOverviewReply,
 } from "./messaging-decoding";
+import { decodeMicrosandboxStatus } from "./microsandbox-decoding";
 import {
   decodePasswordManagerChange,
   decodePasswordManagerResponse,
@@ -1910,6 +1911,13 @@ const openbotApi: OpenBotDesktopApi = {
     selectDisplay: decodeVoid,
     disconnect: decodeVoid,
     event: decodeRemoteDesktopSessions,
+  }),
+  microsandbox: bridgeGroup(IPC_ENDPOINTS.microsandbox, {
+    getStatus: decodeMicrosandboxStatus,
+    setSettings: decodeMicrosandboxStatus,
+    start: decodeMicrosandboxStatus,
+    stop: decodeMicrosandboxStatus,
+    status: decodeMicrosandboxStatus,
   }),
 };
 

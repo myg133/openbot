@@ -20,6 +20,8 @@ import type {
   ListArchivedAgentTasksInput,
   McpSignInApp,
   McpSignInAppState,
+  MicrosandboxSettings,
+  MicrosandboxStatus,
   ServerNotificationLevel,
   WorkflowBuilderRuntime,
   WorkflowBuilderSession,
@@ -607,6 +609,30 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     useGpu: true,
     useGpuAtStart: true,
   };
+  let microsandboxSettings: MicrosandboxSettings = {
+    enabled: false,
+    sandbox: "openbot-msb",
+    image: "docker.m.daocloud.io/library/node:22-slim",
+    cpus: 2,
+    memoryMb: 2048,
+    mounts: ["/home/user:/home/user:ro"],
+    proxy: null,
+    network: "public,private",
+    msbPath: "/home/user/.microsandbox/bin/msb",
+  };
+  let microsandboxState: MicrosandboxStatus["state"] = "stopped";
+  const microsandboxStatus = (): MicrosandboxStatus => ({
+    supported: true,
+    settings: clone(microsandboxSettings),
+    state: microsandboxState,
+    msbVersion: "msb 0.8.4",
+    runningImage: microsandboxState === "running" ? microsandboxSettings.image : null,
+    runningCpus: microsandboxState === "running" ? microsandboxSettings.cpus : null,
+    runningMemoryMb: microsandboxState === "running" ? microsandboxSettings.memoryMb : null,
+    sandboxCreatedAt: null,
+    pendingRestart: false,
+    error: null,
+  });
   let languagePreference = clone<AppLanguagePreference>(options.languagePreference ?? { language: "system" });
   const languageListeners = new Set<(preference: AppLanguagePreference) => void>();
   let logoColorPreference: AppLogoColorPreference = { color: DEFAULT_APP_LOGO_COLOR };
@@ -4201,6 +4227,22 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       onUploadProgress: () => () => undefined,
     },
     remoteDesktop: mockTeam.remoteDesktop,
+    microsandbox: {
+      getStatus: async () => clone(microsandboxStatus()),
+      setSettings: async (settings) => {
+        microsandboxSettings = { ...settings };
+        return clone(microsandboxStatus());
+      },
+      start: async () => {
+        microsandboxState = "running";
+        return clone(microsandboxStatus());
+      },
+      stop: async () => {
+        microsandboxState = "stopped";
+        return clone(microsandboxStatus());
+      },
+      onStatus: () => () => undefined,
+    },
   };
 
   return {

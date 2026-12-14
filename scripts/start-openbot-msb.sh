@@ -7,6 +7,12 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+if [ -z "${GTK_IM_MODULE:-}" ] && command -v pgrep >/dev/null 2>&1 && pgrep -x fcitx5 >/dev/null 2>&1; then
+  export GTK_IM_MODULE=fcitx
+  export QT_IM_MODULE=fcitx
+  export XMODIFIERS="@im=fcitx"
+fi
+
 export OPENBOT_MSB_SANDBOX="${OPENBOT_MSB_SANDBOX:-openbot-msb}"
 export OPENBOT_MSB_IMAGE="${OPENBOT_MSB_IMAGE:-docker.m.daocloud.io/library/node:22-slim}"
 export OPENBOT_MSB_MSB_PATH="${OPENBOT_MSB_MSB_PATH:-$HOME/.microsandbox/bin/msb}"
@@ -27,5 +33,13 @@ export OPENBOT_AUTH_API_URL="${OPENBOT_AUTH_API_URL:-https://api.openbot.run}"
 # Set this when model traffic must go through a proxy on the host.
 # export OPENBOT_MSB_PROXY="http://127.0.0.1:10808"
 
+# The app stops its VM during teardown; this covers a crashed or killed main
+# process that never gets there. Only stop it when no other instance still runs.
+stop_sandbox() {
+  pgrep -f "electron --no-proxy-server out/main/index.js" >/dev/null 2>&1 && return 0
+  "$OPENBOT_MSB_MSB_PATH" stop "$OPENBOT_MSB_SANDBOX" >/dev/null 2>&1 || true
+}
+trap stop_sandbox EXIT
+
 # Chromium follows the desktop proxy, which can reject auth requests.
-exec ./node_modules/.bin/electron --no-proxy-server out/main/index.js
+./node_modules/.bin/electron --no-proxy-server out/main/index.js

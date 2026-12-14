@@ -1,7 +1,8 @@
-import { execFileSync, spawn } from "node:child_process";
-import { chmodSync } from "node:fs";
+import { execFile, execFileSync, spawn } from "node:child_process";
+import { accessSync, chmodSync, constants } from "node:fs";
 import { homedir } from "node:os";
-import { createOpenBotLogger } from "@openbot/logging";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import type { LaunchedProcess, ProcessLaunch, ProcessLaunchOptions } from "../backend/process-launch";
 
 const logger = createOpenBotLogger("microsandbox-launcher");
@@ -74,6 +75,8 @@ export class MicrosandboxLauncher {
   readonly #options: MicrosandboxLauncherOptions;
   readonly #guestHome: string;
   #ready = false;
+  /** Set once this process created or started the sandbox. */
+  #engaged = false;
 
   constructor(options: MicrosandboxLauncherOptions) {
     this.#options = options;
@@ -114,6 +117,36 @@ export class MicrosandboxLauncher {
     }
     this.#ensureGuestBun();
     this.#ready = true;
+    this.#engaged = true;
+  }
+
+  /**
+   * Stops the sandbox on host shutdown so the microVM does not outlive OpenBot.
+   *
+   * The sandbox itself is kept on disk; `ensure` starts it again next launch.
+   * Only the sandbox this process touched is stopped, and a failure is logged
+   * rather than thrown, so shutdown is never blocked by the VM.
+   */
+  async stop(): Promise<void> {
+    if (!this.#engaged) return;
+    this.#engaged = false;
+    await this.stopSandbox();
+  }
+
+  get engaged(): boolean {
+    return this.#engaged;
+  }
+
+  async stopSandbox(): Promise<void> {
+    const { msbPath, sandbox } = this.#options;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        execFile(msbPath, ["stop", sandbox], { timeout: 8_000 }, (error) => (error ? reject(error) : resolve()));
+      });
+      logger.info(`[microsandbox-launcher] stopped sandbox ${sandbox}`);
+    } catch (error) {
+      logger.warn(`[microsandbox-launcher] sandbox ${sandbox} did not stop:`, toLogValue(error));
+    }
   }
 
   /** A sandbox survives a host reboot as stopped; start it before exec. */
@@ -217,4 +250,83 @@ export function microsandboxLauncherFromEnvironment(): MicrosandboxLauncher | nu
     cpus: Number(envFlag("OPENBOT_MSB_CPUS") ?? "2"),
     memoryMb: Number(envFlag("OPENBOT_MSB_MEMORY") ?? "2048"),
   });
+}
+
+export type MicrosandboxInspectState = "running" | "stopped" | "missing";
+
+export interface MicrosandboxInspect {
+  readonly state: MicrosandboxInspectState;
+  readonly image: string | null;
+  readonly cpus: number | null;
+  readonly memoryMb: number | null;
+  readonly createdAt: string | null;
+  readonly mounts: readonly string[];
+  readonly error: string | null;
+}
+
+const MISSING_INSPECT: MicrosandboxInspect = {
+  state: "missing",
+  image: null,
+  cpus: null,
+  memoryMb: null,
+  createdAt: null,
+  mounts: [],
+  error: null,
+};
+
+function inspectFailure(error: unknown): MicrosandboxInspect {
+  const message = error instanceof Error ? error.message : String(error);
+  return { ...MISSING_INSPECT, error: message.slice(0, 500) };
+}
+
+export function microsandboxBinaryReady(msbPath: string): boolean {
+  try {
+    accessSync(msbPath, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function microsandboxVersion(msbPath: string): string | null {
+  try {
+    const output = execFileSync(msbPath, ["--version"], { encoding: "utf8", timeout: 10_000 }).trim();
+    return output.length > 0 ? output : null;
+  } catch {
+    return null;
+  }
+}
+
+export function inspectMicrosandbox(msbPath: string, sandbox: string): MicrosandboxInspect {
+  try {
+    const output = execFileSync(msbPath, ["inspect", "--format", "json", sandbox], {
+      encoding: "utf8",
+      timeout: 15_000,
+    });
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: msb inspect --format json returns a documented object.
+    const parsed = JSON.parse(output) as unknown;
+    if (!isDynamicRecord(parsed)) return MISSING_INSPECT;
+    const config = isDynamicRecord(parsed.config) ? parsed.config : {};
+    const imageConfig = isDynamicRecord(config.image) ? config.image : {};
+    const oci = isDynamicRecord(imageConfig.Oci) ? imageConfig.Oci : {};
+    const resources = isDynamicRecord(config.resources) ? config.resources : {};
+    const mounts = Array.isArray(config.mounts)
+      ? config.mounts.flatMap((mount) => {
+          if (!isDynamicRecord(mount) || typeof mount.host !== "string" || typeof mount.guest !== "string") return [];
+          const options = isDynamicRecord(mount.options) ? mount.options : {};
+          return [`${mount.host}:${mount.guest}${options.readonly === true ? ":ro" : ""}`];
+        })
+      : [];
+    return {
+      state: parsed.status === "Running" ? "running" : "stopped",
+      image: typeof oci.reference === "string" ? oci.reference : null,
+      cpus: typeof resources.cpus === "number" ? resources.cpus : null,
+      memoryMb: typeof resources.memory_mib === "number" ? resources.memory_mib : null,
+      createdAt: typeof parsed.created_at === "string" ? parsed.created_at : null,
+      mounts,
+      error: null,
+    };
+  } catch (error) {
+    return inspectFailure(error);
+  }
 }

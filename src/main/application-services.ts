@@ -430,7 +430,8 @@ import {
 } from "./media-approval-credits-preference-store";
 import { MemoryReviewPreferenceStore } from "./memory-review-preference-store";
 import { MessagingCredentialStore } from "./messaging-credential-store";
-import { microsandboxLauncherFromEnvironment } from "./microsandbox-launcher";
+import { MicrosandboxService } from "./microsandbox-service";
+import { createMicrosandboxSettingsStore, microsandboxSettingsFromEnvironment } from "./microsandbox-settings-store";
 import { createModelReasoningSupport, MODEL_REASONING_RETRY_WAITS_MS } from "./model-reasoning-probe";
 import { ModelReleaseCatalog, ModelVisibility } from "./model-visibility";
 import { createNearIntentsGateway } from "./near-intents-gateway";
@@ -733,6 +734,7 @@ const TEARDOWN_ORDER = {
   storageUsage: 109,
   service: 110,
   processLauncher: 110.25,
+  microsandbox: 110.3,
   cuaDriver: 110.5,
   mcpOAuth: 111,
   analytics: 112,
@@ -785,6 +787,7 @@ export interface ApplicationServices {
   email: EmailService;
   routineResults: RoutineResultsHandle;
   providerRuntimes: ProviderRuntimeManager;
+  microsandbox: MicrosandboxService;
   closeDatabase: () => void;
   providerCredentials: ProviderCredentialStore;
   messaging: MessagingService;
@@ -1913,8 +1916,18 @@ export async function createApplicationServices({
     setWindowsProcessTreeLauncher(processLauncher.launch);
     teardown.push(TEARDOWN_ORDER.processLauncher, "the process launcher", () => processLauncher.dispose());
   }
-  const microsandboxLauncher = process.platform === "linux" ? microsandboxLauncherFromEnvironment() : null;
-  const hostLaunchProcess = processLauncher?.launch ?? microsandboxLauncher?.launch;
+  const microsandboxSettings = createMicrosandboxSettingsStore(
+    join(app.getPath("userData"), "openbot-microsandbox-v1.json"),
+    microsandboxSettingsFromEnvironment(),
+  );
+  await runCauseEffect(microsandboxSettings.load());
+  const microsandboxEnabled = process.platform === "linux" && microsandboxSettings.get().enabled;
+  const microsandbox = new MicrosandboxService({
+    store: microsandboxSettings,
+    platform: process.platform,
+    launchActive: microsandboxEnabled,
+  });
+  const hostLaunchProcess = processLauncher?.launch ?? (microsandboxEnabled ? microsandbox.launch : undefined);
   const providerRuntimes = new ProviderRuntimeManager({
     isProviderOn: (provider) => !providerUse.off().includes(provider),
     root: providerRuntimesRoot,
@@ -1949,6 +1962,9 @@ export async function createApplicationServices({
       }),
     ),
   );
+  if (process.platform === "linux") {
+    teardown.push(TEARDOWN_ORDER.microsandbox, "the microsandbox VM", () => runCauseEffect(microsandbox.dispose()));
+  }
   const secretCipher = safeStorageCipher("error.app.secretStorageUnavailable");
   const customProviders = new CustomProviderStore({
     path: join(app.getPath("userData"), CUSTOM_PROVIDERS_FILE),
@@ -5163,6 +5179,7 @@ export async function createApplicationServices({
     email,
     routineResults: routineResultRuntime,
     providerRuntimes,
+    microsandbox,
     closeDatabase,
     providerCredentials,
     messaging,

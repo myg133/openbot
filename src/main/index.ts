@@ -118,6 +118,7 @@ import { marketplaceLinkIpcHandlers } from "./ipc/marketplace-link-handlers";
 import { mcpServerIpcHandlers } from "./ipc/mcp-server-handlers";
 import { memoryIpcHandlers } from "./ipc/memory-handlers";
 import { messagingIpcHandlers } from "./ipc/messaging-handlers";
+import { microsandboxIpcHandlers } from "./ipc/microsandbox-handlers";
 import { nearWalletIpcHandlers } from "./ipc/near-wallet-handlers";
 import { notificationIpcHandlers } from "./ipc/notification-handlers";
 import { onePasswordConnectorIpcHandlers } from "./ipc/onepassword-connector-handlers";
@@ -574,6 +575,7 @@ const {
   forwardSpeechModelStatus,
   forwardVoiceServerSettings,
   forwardProviderRuntimeStatus,
+  forwardMicrosandboxStatus,
   forwardGitHubConnectorStatus,
   forwardLinkAccountStatus,
   forwardNearWalletStatus,
@@ -809,6 +811,7 @@ function registerIpcHandlers({
   relayedNearSignatures,
   nearSigningPageOrigin,
   providerRuntimes,
+  microsandbox,
   providerCredentials,
   messaging,
   mailbox,
@@ -1006,6 +1009,7 @@ function registerIpcHandlers({
         return window && !window.isDestroyed() ? window.webContents.id : null;
       },
     }),
+    ...microsandboxIpcHandlers({ microsandbox }),
     ...providerIpcHandlers({
       service,
       providerRuntimes,
@@ -1707,6 +1711,7 @@ if (!hasSingleInstanceLock) {
         quitting: () => quitStarted,
       });
       services = built;
+      built.microsandbox.subscribe(forwardMicrosandboxStatus);
       windowsGpu.onSoftwareRestart({
         whenIdle: () => {
           const pending = built.updater.getStatus().idleRestart;

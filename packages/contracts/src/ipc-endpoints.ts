@@ -816,6 +816,7 @@ import type {
   LicenseUsersRequest,
 } from "./license";
 import type { MarketplaceListingLink } from "./marketplace-links";
+import type { MicrosandboxSettings, MicrosandboxStatus } from "./microsandbox";
 import type { AccountSession, MobileConnectedDevice, MobileConnectLink, MobileConnectTicket } from "./mobile-connect";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "./owner-transfer";
 import type { PluginCatalog } from "./plugin-catalog";
@@ -2358,6 +2359,14 @@ export const IPC_ENDPOINTS = {
     disconnect: request<string, void>()("remote-desktop:disconnect"),
     event: event<RemoteDesktopSession[]>()("remote-desktop:event"),
   },
+
+  microsandbox: {
+    getStatus: request<undefined, MicrosandboxStatus>()("microsandbox:get-status"),
+    setSettings: request<MicrosandboxSettings, MicrosandboxStatus>()("microsandbox:set-settings"),
+    start: request<undefined, MicrosandboxStatus>()("microsandbox:start"),
+    stop: request<undefined, MicrosandboxStatus>()("microsandbox:stop"),
+    status: event<MicrosandboxStatus>()("microsandbox:status-event"),
+  },
 } as const;
 
 export type IpcEndpoints = typeof IPC_ENDPOINTS;
@@ -2431,6 +2440,7 @@ export const IPC_GROUP_PATHS = {
   host: "host",
   events: "events",
   remoteDesktop: "remoteDesktop",
+  microsandbox: "microsandbox",
 } as const satisfies { readonly [Group in keyof IpcEndpoints]: string | null };
 
 export type IpcGroupName = keyof IpcEndpoints;

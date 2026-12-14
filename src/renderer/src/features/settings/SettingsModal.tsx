@@ -69,6 +69,7 @@ import { type AgentDockSettingsModel, SettingsAgentDockTab } from "./SettingsAge
 import { SettingsDynamicIslandTab } from "./SettingsDynamicIslandTab";
 import { SettingsGeneralTab } from "./SettingsGeneralTab";
 import { SettingsKeyboardTab } from "./SettingsKeyboardTab";
+import { SettingsMicrosandboxTab } from "./SettingsMicrosandboxTab";
 import { SettingsNotificationsTab } from "./SettingsNotificationsTab";
 import { SettingsVoiceTab } from "./SettingsVoiceTab";
 import { dynamicIslandSettingsShown, navItem, navItems, type SettingsTab, settingsTabShown } from "./settings-tabs";
@@ -238,6 +239,7 @@ export function SettingsModal(props: SettingsModalProps) {
         (value === "dynamic-island" && dynamicIslandShown()) ||
         (value === "agent-dock" && agentDockShown()) ||
         value === "computer-use" ||
+        value === "microsandbox" ||
         value === "profile" ||
         value === "billing" ||
         value === "referral" ||
@@ -424,6 +426,10 @@ export function SettingsModal(props: SettingsModalProps) {
 
         <Tabs.Content value="computer-use" class="settings-modal-tab-panel" data-tab="computer-use">
           <ComputerUseSetup variant="settings" />
+        </Tabs.Content>
+
+        <Tabs.Content value="microsandbox" class="settings-modal-tab-panel" data-tab="microsandbox">
+          <SettingsMicrosandboxTab />
         </Tabs.Content>
 
         <Tabs.Content value="profile" class="settings-modal-tab-panel profile-panel" data-tab="profile">

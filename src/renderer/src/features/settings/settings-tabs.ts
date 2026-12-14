@@ -2,6 +2,7 @@ import type { AppInfo } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import {
   Bell,
+  Blocks,
   CircleArrowDown,
   CreditCard,
   Gift,
@@ -29,6 +30,7 @@ export type SettingsTab =
   | "dynamic-island"
   | "agent-dock"
   | "computer-use"
+  | "microsandbox"
   | "profile"
   | "billing"
   | "referral"
@@ -258,6 +260,25 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
     rows: [{ titleKey: "computerUse.permissions.title", descriptionKey: "computerUse.permissions.description" }],
   },
   {
+    value: "microsandbox",
+    titleKey: "settings.tab.microsandbox.title",
+    descriptionKey: "settings.tab.microsandbox.description",
+    icon: Blocks,
+    group: "settings.sections.group.thisComputer",
+    rows: [
+      { titleKey: "settings.microsandbox.enabled.title", descriptionKey: "settings.microsandbox.enabled.description" },
+      { titleKey: "settings.microsandbox.status.title" },
+      { titleKey: "settings.microsandbox.sandbox.title", descriptionKey: "settings.microsandbox.sandbox.description" },
+      { titleKey: "settings.microsandbox.image.title", descriptionKey: "settings.microsandbox.image.description" },
+      { titleKey: "settings.microsandbox.cpus.title", descriptionKey: "settings.microsandbox.cpus.description" },
+      { titleKey: "settings.microsandbox.memory.title", descriptionKey: "settings.microsandbox.memory.description" },
+      { titleKey: "settings.microsandbox.proxy.title", descriptionKey: "settings.microsandbox.proxy.description" },
+      { titleKey: "settings.microsandbox.network.title", descriptionKey: "settings.microsandbox.network.description" },
+      { titleKey: "settings.microsandbox.msbPath.title", descriptionKey: "settings.microsandbox.msbPath.description" },
+      { titleKey: "settings.microsandbox.mounts.title", descriptionKey: "settings.microsandbox.mounts.description" },
+    ],
+  },
+  {
     value: "updates",
     titleKey: "settings.tab.updates.title",
     descriptionKey: "settings.tab.updates.description",
@@ -294,6 +315,7 @@ export function settingsTabShown(
   if (tab === "hosted-servers") return false;
   if (tab === "dynamic-island") return dynamicIslandSettingsShown(window.platform, window.chatWindow);
   if (tab === "agent-dock") return window.platform !== undefined && !window.chatWindow;
+  if (tab === "microsandbox") return window.platform === "linux";
   return true;
 }
 
